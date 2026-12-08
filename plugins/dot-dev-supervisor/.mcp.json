@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "dot_dev_supervisor": {
+      "command": "node",
+      "args": ["mcp-supervisor.cjs"],
+      "cwd": "."
+    }
+  }
+}

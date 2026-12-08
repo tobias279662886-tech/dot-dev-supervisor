@@ -1,0 +1,71 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dot 开发监督</title>
+<style>body{margin:0;padding:16px;background:Canvas;color:CanvasText;font:13px/1.5 system-ui}h1{font-size:19px;margin:0}header p,#source,#meta{opacity:.68;font-size:12px}main{display:grid;grid-template-columns: minmax(110px,35%) 1fr;gap:12px;border-top:1px solid #8885;padding-top:12px}nav button{background:transparent;color:inherit;border:0;text-align:left;width:100%;padding:6px;border-radius:6px;cursor:pointer}nav button[aria-current=true]{background:#76ac9a42}nav h3{margin:11px 0 2px;font-size:12px}section{border-left:1px solid #8885;padding-left:12px;min-width:0}h2{font-size:16px;overflow-wrap:anywhere}button:focus-visible{outline:2px solid #629a8b}#detail p{white-space:pre-wrap;overflow-wrap:anywhere}.ok{color:#2e8662}.state{display:block;opacity:.7;font-size:11px}.step{border-top:1px solid #8885;padding:9px 0}.step p{margin:5px 0 0}.step h4{margin:0;overflow-wrap:anywhere}.step .state{display:inline-block;margin-right:6px;border-radius:20px;padding:2px 6px;background:#8882}.step .complete{color:light-dark(#24654d,#a0dcbd)}.step .upcoming{color:light-dark(#835220,#eec58a)}/* State tones remain distinct from row selection, in both color schemes. */
+ .state.in_progress{background:#e2edff;color:#184f9c}
+.state.complete{background:#e3f2e7;color:#245e3d}
+.state.needs_attention{background:#fff0cd;color:#774207}
+.state.upcoming{background:#ececf2;color:#555969}
+.state.failed{background:#fae3e3;color:#8f2f34}
+@media(prefers-color-scheme:dark){
+ .state.in_progress{background:#203755;color:#bad7ff}
+.state.complete{background:#233e30;color:#b8e4c4}
+.state.needs_attention{background:#49381f;color:#ffd689}
+.state.upcoming{background:#353644;color:#d4d7e5}
+.state.failed{background:#4a292d;color:#ffc2c4}
+}.state.in_progress,.state.complete,.state.needs_attention,.state.upcoming,.state.failed{opacity:1;width:max-content;border-radius:20px;padding:2px 6px}</style>
+<header><h1>Dot 开发监督</h1><p id="source" role="status">正在连到本机任务…</p></header><main><nav id="tree" aria-label="项目与任务"></nav><section id="detail" aria-label="任务进度"></section></main>
+<script type="module">
+const $=s=>document.querySelector(s), make=(t,s)=>{let n=document.createElement(t);n.textContent=s;return n};
+const labels={in_progress:"进行中",complete:"已完成",failed:"失败",cancelled:"已取消",needs_attention:"待处理",upcoming:"待确认"};
+const tasks=new Map(), awaiting=new Map();let seq=0,selected="",linked=false,busy=false,lastSig="";
+function rpc(method,params={}){
+ const id=++seq;return new Promise((ok,no)=>{const timeout=setTimeout(()=>{awaiting.delete(id);no(Error("timeout"))},4200);awaiting.set(id,p=>{clearTimeout(timeout);p.error?no(Error("bridge")):ok(p.result)});window.parent.postMessage({jsonrpc:"2.0",id,method,params},"*")})
+}
+function notify(method){window.parent.postMessage({jsonrpc:"2.0",method},"*")}
+window.addEventListener("message",e=>{
+ if(e.source!==window.parent||e.data?.jsonrpc!=="2.0")return;
+ if(awaiting.has(e.data.id)){let handle=awaiting.get(e.data.id);awaiting.delete(e.data.id);handle(e.data)}
+ if(e.data.method==="ui/notifications/tool-result")update(e.data.params?.structuredContent);
+});
+function update(data){
+ if(!Array.isArray(data?.rows))return;
+ $("#source").textContent="本机跟踪 · 每 1.5 秒检查 · 上次检查 "+new Date().toLocaleTimeString("zh-CN",{hour12:false});
+ const sig=JSON.stringify(data.rows);if(sig===lastSig)return;lastSig=sig;
+ tasks.clear();data.rows.forEach(t=>tasks.set(t.id,t));if(!tasks.has(selected))selected=data.rows[0]?.id||"";
+ render();
+}
+function render(){
+ let n=$("#tree");n.replaceChildren();
+ const groups=Map.groupBy([...tasks.values()],t=>t.group);
+ for(const [name,list] of groups){n.append(make("h3",name));for(const t of list){
+  const b=make("button",t.title);b.setAttribute("aria-current",String(t.id===selected));
+  const s=make("span",labels[t.status]||"未确认");s.className="state "+t.status;b.append(s);
+  b.dataset.task=t.id;b.onclick=()=>{if(selected===t.id)return;selected=t.id;n.querySelectorAll("button[data-task]").forEach(x=>x.setAttribute("aria-current",String(x.dataset.task===selected)));renderDetail()};n.append(b);
+ }}
+ renderDetail();
+}
+function renderDetail(){
+ const d=$("#detail");d.replaceChildren();
+ const t=tasks.get(selected);if(!t){d.append(make("p","暂时没有接入的本机开发任务。"));return}
+ d.append(make("h2",t.title),make("p",t.description),make("p",(labels[t.status]||"未标注")+" · "+new Date(t.updated).toLocaleString("zh-CN")+(t.source==="snapshot"?" · 历史快照":"")));
+ d.append(make("h3","进度与结语"));
+ if(!t.items?.length)d.append(make("p","还没有收到逐步结语。"));
+ for(const i of t.items||[]){
+  const el=make("article","");el.className="step";
+  const heading=make("h4",""), badge=make("span",labels[i.status]||"未标注");badge.className="state "+(i.status||"");
+  heading.append(badge,document.createTextNode(i.title));el.append(heading);
+  if(i.description)el.append(make("p",i.description));
+  d.append(el);
+ }
+}
+async function tick(){
+ if(busy)return;busy=true;
+ try{
+  if(!linked){
+   await rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"dot-dev-supervisor",version:"1.2.0"},appCapabilities:{}});
+   notify("ui/notifications/initialized");linked=true;
+  }
+  const r=await rpc("tools/call",{name:"read_supervisor",arguments:{}});update(r?.structuredContent);
+ }catch{linked=false;$("#source").textContent="连接中断，保留上次进度，正在自动重连。"}finally{busy=false}
+}
+tick();setInterval(tick,1500);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+</script></html>

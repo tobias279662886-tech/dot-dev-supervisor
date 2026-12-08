@@ -1,0 +1,8 @@
+.env
+.env.*
+node_modules/
+*.log
+*.tmp
+snapshot.js
+server.json
+.dot-dev-supervisor/

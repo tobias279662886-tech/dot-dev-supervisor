@@ -1,0 +1,25 @@
+{
+  "name": "dot-dev-supervisor",
+  "version": "1.2.0",
+  "description": "在 Codex 查看当前电脑的开发步骤与进度。",
+  "author": {
+    "name": "Dot Dev Supervisor"
+  },
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Dot 开发监督",
+    "shortDescription": "在 Codex 右侧看并行开发进度",
+    "longDescription": "本机只读开发监督。支持逐步进度、颜色状态和 1.5 秒检查。不会共享聊天或任务数据。",
+    "developerName": "Dot Dev Supervisor",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read"
+    ],
+    "defaultPrompt": [
+      "打开 Dot 开发监督"
+    ]
+  },
+  "mcpServers": "./.mcp.json"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "dot-tools",
+  "interface": {
+    "displayName": "Dot Tools"
+  },
+  "plugins": [
+    {
+      "name": "dot-dev-supervisor",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dot-dev-supervisor"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
